@@ -13,14 +13,14 @@ if (!Array.isArray(posts) || posts.length < 1 || posts.length > 4) {
   throw new Error("POSTS.json must list between 1 and 4 post URLs");
 }
 
-const statusUrl = /^https:\/\/(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/status\/(\d+)$/;
+const statusUrl = /^https:\/\/(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/status\/(\d+)\/?$/;
 const seenIds = new Set<string>();
 const handles = new Set<string>();
 const entries = posts.map((post, index) => {
   if (typeof post !== "string") {
     throw new Error(`posts[${index}] is not a string`);
   }
-  const match = statusUrl.exec(post);
+  const match = statusUrl.exec(post.trim());
   if (!match) {
     throw new Error(`posts[${index}] is not an X status URL: ${post}`);
   }
@@ -30,11 +30,15 @@ const entries = posts.map((post, index) => {
   }
   seenIds.add(id);
   handles.add(handle.toLowerCase());
-  return { handle, id, url: post };
+  return { handle, id, url: `https://x.com/${handle}/status/${id}` };
 });
 if (handles.size !== 1) {
   throw new Error("all posts must come from a single X account");
 }
+// Stable order for the harness: oldest post first, whatever order
+// POSTS.json lists them in. Status ids grow with time, so a numeric
+// sort is a chronological sort.
+entries.sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
 
 const summary = {
   competition: "boost-x-daily-20261213-2000",
